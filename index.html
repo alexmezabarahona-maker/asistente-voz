@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f0f0f" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Asistente" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/icon-192.png" />
+  <title>Asistente de Voz</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    :root {
+      --bg: #0f0f0f;
+      --surface: #1a1a1a;
+      --surface2: #242424;
+      --border: rgba(255,255,255,0.08);
+      --text: #f0f0f0;
+      --muted: #888;
+      --hint: #555;
+      --red: #e24b4a;
+      --red-bg: rgba(226,75,74,0.12);
+      --green: #1d9e75;
+      --green-bg: rgba(29,158,117,0.12);
+      --blue: #378add;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      overflow: hidden;
+    }
+
+    #app {
+      height: 100vh;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: env(safe-area-inset-top, 20px) 20px env(safe-area-inset-bottom, 20px);
+      gap: 16px;
+    }
+
+    #header {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 8px;
+    }
+
+    #title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--muted);
+      letter-spacing: 0.04em;
+    }
+
+    #clear-btn {
+      font-size: 12px;
+      color: var(--hint);
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 4px 8px;
+    }
+
+    #bubbles {
+      flex: 1;
+      width: 100%;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 4px 0;
+      scrollbar-width: none;
+    }
+    #bubbles::-webkit-scrollbar { display: none; }
+
+    .bubble {
+      max-width: 88%;
+      padding: 12px 16px;
+      border-radius: 18px;
+      font-size: 16px;
+      line-height: 1.5;
+      animation: pop-in 0.2s ease;
+    }
+
+    .bubble.user {
+      align-self: flex-end;
+      background: var(--blue);
+      color: #fff;
+      border-bottom-right-radius: 5px;
+    }
+
+    .bubble.assistant {
+      align-self: flex-start;
+      background: var(--surface);
+      color: var(--text);
+      border-bottom-left-radius: 5px;
+      border: 0.5px solid var(--border);
+    }
+
+    .bubble.thinking {
+      opacity: 0.6;
+    }
+
+    @keyframes pop-in {
+      from { transform: scale(0.92); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    #controls {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      padding-bottom: 8px;
+    }
+
+    #status-label {
+      font-size: 13px;
+      color: var(--muted);
+      height: 18px;
+      transition: color 0.2s;
+    }
+
+    #status-label.active { color: var(--red); }
+    #status-label.speaking { color: var(--green); }
+
+    #mic-btn {
+      width: 96px;
+      height: 96px;
+      border-radius: 50%;
+      border: 2px solid var(--border);
+      background: var(--surface);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.2s, border-color 0.2s;
+      position: relative;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    #mic-btn:active { transform: scale(0.93); }
+
+    #mic-btn.listening {
+      background: var(--red-bg);
+      border-color: var(--red);
+      animation: pulse 1.3s ease-out infinite;
+    }
+
+    #mic-btn.speaking {
+      background: var(--green-bg);
+      border-color: var(--green);
+      animation: pulse-green 1.5s ease-out infinite;
+    }
+
+    #mic-btn.thinking {
+      background: var(--surface2);
+      border-color: var(--border);
+    }
+
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(226,75,74,0.4); }
+      70% { box-shadow: 0 0 0 22px rgba(226,75,74,0); }
+      100% { box-shadow: 0 0 0 0 rgba(226,75,74,0); }
+    }
+
+    @keyframes pulse-green {
+      0% { box-shadow: 0 0 0 0 rgba(29,158,117,0.4); }
+      70% { box-shadow: 0 0 0 22px rgba(29,158,117,0); }
+      100% { box-shadow: 0 0 0 0 rgba(29,158,117,0); }
+    }
+
+    #mic-icon {
+      font-size: 40px;
+      line-height: 1;
+      transition: all 0.2s;
+    }
+
+    #mic-btn.listening #mic-icon { color: var(--red); }
+    #mic-btn.speaking #mic-icon { color: var(--green); }
+    #mic-btn:not(.listening):not(.speaking) #mic-icon { color: var(--text); }
+
+    #stop-btn {
+      font-size: 13px;
+      color: var(--muted);
+      background: var(--surface);
+      border: 0.5px solid var(--border);
+      border-radius: 20px;
+      padding: 8px 20px;
+      cursor: pointer;
+      display: none;
+    }
+
+    #error-toast {
+      position: fixed;
+      bottom: 120px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #791f1f;
+      color: #f7c1c1;
+      font-size: 13px;
+      padding: 10px 20px;
+      border-radius: 24px;
+      display: none;
+      white-space: nowrap;
+      z-index: 99;
+      max-width: 90vw;
+      text-align: center;
+      white-space: normal;
+    }
+
+    #api-key-screen {
+      position: fixed;
+      inset: 0;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 32px 24px;
+      gap: 20px;
+      z-index: 100;
+    }
+
+    #api-key-screen h1 {
+      font-size: 20px;
+      font-weight: 600;
+      color: var(--text);
+      text-align: center;
+    }
+
+    #api-key-screen p {
+      font-size: 14px;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.6;
+    }
+
+    #api-key-screen a {
+      color: var(--blue);
+    }
+
+    #api-key-input {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      font-size: 15px;
+      color: var(--text);
+      outline: none;
+    }
+
+    #api-key-input:focus {
+      border-color: var(--blue);
+    }
+
+    #api-key-btn {
+      width: 100%;
+      background: var(--blue);
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      padding: 16px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    #api-key-note {
+      font-size: 12px;
+      color: var(--hint);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+<div id="api-key-screen">
+  <h1>🎙️ Asistente de Voz</h1>
+  <p>Para usar el asistente necesitas una API Key de Anthropic. Se guarda solo en tu celular.</p>
+  <input id="api-key-input" type="password" placeholder="sk-ant-..." autocomplete="off" spellcheck="false" />
+  <button id="api-key-btn" onclick="saveApiKey()">Guardar y empezar</button>
+  <p>Obtén tu key gratis en <a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a></p>
+  <p id="api-key-note">La key se guarda solo en este dispositivo, nunca se sube a ningún servidor.</p>
+</div>
+
+<div id="app" style="display:none;">
+  <div id="header">
+    <span id="title">ASISTENTE</span>
+    <button id="clear-btn" onclick="clearAll()">Limpiar</button>
+  </div>
+
+  <div id="bubbles">
+    <div class="bubble assistant">Hola. Toca el micrófono y habla.</div>
+  </div>
+
+  <div id="controls">
+    <span id="status-label">Toca para hablar</span>
+    <button id="mic-btn" onclick="toggleMic()" aria-label="Hablar">
+      <span id="mic-icon">🎙️</span>
+    </button>
+    <button id="stop-btn" onclick="stopSpeaking()">⏹ Detener voz</button>
+  </div>
+</div>
+
+<div id="error-toast"></div>
+
+<script>
+let apiKey = '';
+let recognition = null;
+let synth = window.speechSynthesis;
+let isListening = false;
+let isSpeaking = false;
+let isThinking = false;
+let silenceTimer = null;
+let conversationHistory = [];
+let esVoice = null;
+
+function findSpanishVoice() {
+  const voices = synth.getVoices();
+  const priority = ['es-CL','es-419','es-MX','es-ES','es'];
+  for (const lang of priority) {
+    const v = voices.find(v => v.lang.startsWith(lang));
+    if (v) return v;
+  }
+  return voices.find(v => v.lang.startsWith('es')) || null;
+}
+
+synth.onvoiceschanged = () => { esVoice = findSpanishVoice(); };
+
+window.addEventListener('load', () => {
+  const saved = localStorage.getItem('claude_api_key');
+  if (saved) {
+    apiKey = saved;
+    showApp();
+  }
+  esVoice = findSpanishVoice();
+});
+
+function saveApiKey() {
+  const val = document.getElementById('api-key-input').value.trim();
+  if (!val.startsWith('sk-ant-')) {
+    showError('La key debe empezar con sk-ant-');
+    return;
+  }
+  apiKey = val;
+  localStorage.setItem('claude_api_key', val);
+  showApp();
+}
+
+function showApp() {
+  document.getElementById('api-key-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'flex';
+}
+
+function clearAll() {
+  conversationHistory = [];
+  const b = document.getElementById('bubbles');
+  b.innerHTML = '<div class="bubble assistant">Hola. Toca el micrófono y habla.</div>';
+}
+
+function setStatus(text, cls) {
+  const el = document.getElementById('status-label');
+  el.textContent = text;
+  el.className = cls || '';
+}
+
+function setMicState(state) {
+  const btn = document.getElementById('mic-btn');
+  const icon = document.getElementById('mic-icon');
+  btn.className = state;
+  if (state === 'listening') icon.textContent = '🎙️';
+  else if (state === 'thinking') icon.textContent = '⏳';
+  else if (state === 'speaking') icon.textContent = '🔊';
+  else icon.textContent = '🎙️';
+}
+
+function showError(msg) {
+  const t = document.getElementById('error-toast');
+  t.textContent = msg;
+  t.style.display = 'block';
+  setTimeout(() => { t.style.display = 'none'; }, 5000);
+}
+
+function addBubble(text, role) {
+  const b = document.getElementById('bubbles');
+  const div = document.createElement('div');
+  div.className = 'bubble ' + role;
+  div.textContent = text;
+  b.appendChild(div);
+  b.scrollTop = b.scrollHeight;
+  return div;
+}
+
+function toggleMic() {
+  if (isSpeaking) { stopSpeaking(); return; }
+  if (isListening) { stopListening(); return; }
+  if (isThinking) return;
+  startListening();
+}
+
+function startListening() {
+  if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+    showError('Usa Chrome en Android para reconocimiento de voz.');
+    return;
+  }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  recognition = new SR();
+  recognition.lang = 'es-CL';
+  recognition.interimResults = true;
+  recognition.maxAlternatives = 1;
+  recognition.continuous = true;
+
+  let liveDiv = null;
+  let finalText = '';
+
+  recognition.onstart = () => {
+    isListening = true;
+    setMicState('listening');
+    setStatus('Escuchando...', 'active');
+    liveDiv = addBubble('...', 'user');
+  };
+
+  recognition.onresult = (e) => {
+    clearTimeout(silenceTimer);
+    finalText = '';
+    let interim = '';
+    for (let i = 0; i < e.results.length; i++) {
+      if (e.results[i].isFinal) finalText += e.results[i][0].transcript;
+      else interim += e.results[i][0].transcript;
+    }
+    if (liveDiv) liveDiv.textContent = finalText + interim || '...';
+
+    silenceTimer = setTimeout(() => {
+      const text = (finalText + interim).trim();
+      if (text) {
+        stopListening();
+        if (liveDiv) liveDiv.textContent = text;
+        sendToAPI(text);
+      }
+    }, 1800);
+  };
+
+  recognition.onerror = (e) => {
+    if (e.error === 'no-speech') return;
+    if (e.error === 'not-allowed') showError('Permiso de micrófono denegado.');
+    else showError('Error: ' + e.error);
+    stopListening();
+  };
+
+  recognition.onend = () => {
+    if (isListening) {
+      try { recognition.start(); } catch(e) {}
+    }
+  };
+
+  recognition.start();
+}
+
+function stopListening() {
+  isListening = false;
+  clearTimeout(silenceTimer);
+  if (recognition) {
+    try { recognition.stop(); } catch(e) {}
+    recognition = null;
+  }
+  setMicState('');
+}
+
+function stopSpeaking() {
+  synth.cancel();
+  isSpeaking = false;
+  document.getElementById('stop-btn').style.display = 'none';
+  setMicState('');
+  setStatus('Toca para hablar');
+}
+
+async function sendToAPI(text) {
+  isThinking = true;
+  setMicState('thinking');
+  setStatus('Pensando...');
+
+  conversationHistory.push({ role: 'user', content: text });
+
+  const thinkDiv = addBubble('...', 'assistant thinking');
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 300,
+        system: 'Eres un asistente de voz en español chileno. El usuario te habla mientras conduce. Responde SIEMPRE en máximo 2 oraciones cortas y directas. Sin listas, sin formato, sin asteriscos. Solo texto natural hablado.',
+        messages: conversationHistory
+      })
+    });
+
+    const data = await res.json();
+
+    if (data.error) {
+      if (data.error.type === 'authentication_error') {
+        showError('API Key inválida. Borra la app y vuelve a configurarla.');
+        localStorage.removeItem('claude_api_key');
+      } else {
+        showError('Error: ' + data.error.message);
+      }
+      thinkDiv.remove();
+      isThinking = false;
+      setMicState('');
+      setStatus('Toca para hablar');
+      return;
+    }
+
+    const reply = data.content?.[0]?.text || 'No pude responder.';
+    conversationHistory.push({ role: 'assistant', content: reply });
+
+    thinkDiv.classList.remove('thinking');
+    thinkDiv.textContent = reply;
+    document.getElementById('bubbles').scrollTop = document.getElementById('bubbles').scrollHeight;
+
+    isThinking = false;
+    speakResponse(reply);
+
+  } catch (err) {
+    thinkDiv.remove();
+    isThinking = false;
+    setMicState('');
+    setStatus('Toca para hablar');
+    showError('Sin conexión. Verifica tu internet.');
+  }
+}
+
+function speakResponse(text) {
+  if (synth.speaking) synth.cancel();
+  esVoice = findSpanishVoice();
+  const utter = new SpeechSynthesisUtterance(text);
+  utter.lang = 'es-CL';
+  if (esVoice) utter.voice = esVoice;
+  utter.rate = 1.05;
+  utter.pitch = 1.0;
+
+  utter.onstart = () => {
+    isSpeaking = true;
+    setMicState('speaking');
+    setStatus('Hablando...', 'speaking');
+    document.getElementById('stop-btn').style.display = 'block';
+  };
+
+  utter.onend = () => {
+    isSpeaking = false;
+    document.getElementById('stop-btn').style.display = 'none';
+    setMicState('');
+    setStatus('Toca para hablar');
+    setTimeout(() => startListening(), 700);
+  };
+
+  utter.onerror = () => {
+    isSpeaking = false;
+    document.getElementById('stop-btn').style.display = 'none';
+    setMicState('');
+    setStatus('Toca para hablar');
+  };
+
+  synth.speak(utter);
+}
+
+document.getElementById('api-key-input').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') saveApiKey();
+});
+</script>
+</body>
+</html>
